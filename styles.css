@@ -861,3 +861,10 @@ fieldset .input[type="date"]::-webkit-calendar-picker-indicator:hover {
   .panel { padding: 18px 18px; }
   .renewal-num { font-size: 26px; }
 }
+/* ===== Temporary KMC Text Logo Fix ===== */
+.brand-logo-text {
+  font-weight: 800;
+  font-size: 20px;
+  color: #ffffff;
+  letter-spacing: 1px;
+}
