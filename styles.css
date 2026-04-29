@@ -638,38 +638,39 @@ select.input { cursor: pointer; }
   flex-direction: column;
   gap: 18px;
 }
-fieldset {
+.form-section {
   background: var(--c-navy);
   color: var(--c-white);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 26px 30px 28px;
-  margin: 0;
   position: relative;
 }
-fieldset::before {
-  content: "";
-  position: absolute;
-  left: 0; top: 24px;
-  width: 3px;
-  height: 32px;
-  background: var(--c-orange);
-}
-legend {
+.form-section-title {
   font-family: var(--font-display);
   font-weight: 700;
   font-size: 18px;
   letter-spacing: .08em;
   text-transform: uppercase;
-  padding: 0 12px;
-  margin-left: -4px;
   color: var(--c-white);
+  margin: 0 0 18px;
+  padding: 0 0 14px 14px;
+  border-bottom: 1px solid var(--line);
+  position: relative;
+}
+.form-section-title::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 2px;
+  width: 3px;
+  height: 18px;
+  background: var(--c-orange);
 }
 .grid-2 {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 16px 20px;
-  margin-top: 10px;
 }
 .field { display: flex; flex-direction: column; gap: 8px; }
 .field.full { grid-column: 1 / -1; }
@@ -680,24 +681,24 @@ legend {
   letter-spacing: .12em;
   text-transform: uppercase;
 }
-fieldset .input {
+.form-section .input {
   background: var(--c-navy-hi);
   border-color: var(--line-strong);
   color: var(--c-white);
 }
-fieldset .input::placeholder { color: var(--ink-mute); }
-fieldset .input:focus {
+.form-section .input::placeholder { color: var(--ink-mute); }
+.form-section .input:focus {
   background: var(--c-navy-hi);
   border-color: var(--c-orange);
   box-shadow: 0 0 0 3px rgba(255, 114, 0, .2);
 }
-fieldset select.input option { background: var(--c-navy); color: var(--c-white); }
+.form-section select.input option { background: var(--c-navy); color: var(--c-white); }
 /* date input white-on-dark fix */
-fieldset .input[type="date"]::-webkit-calendar-picker-indicator {
+.form-section .input[type="date"]::-webkit-calendar-picker-indicator {
   filter: invert(1) opacity(.6);
   cursor: pointer;
 }
-fieldset .input[type="date"]::-webkit-calendar-picker-indicator:hover {
+.form-section .input[type="date"]::-webkit-calendar-picker-indicator:hover {
   filter: invert(60%) sepia(70%) saturate(2000%) hue-rotate(0deg) brightness(1) contrast(1.1);
 }
 
@@ -706,6 +707,30 @@ fieldset .input[type="date"]::-webkit-calendar-picker-indicator:hover {
   gap: 10px;
   justify-content: flex-end;
   padding-top: 4px;
+}
+
+/* ---------- Data view section headings ---------- */
+.data-section-heading {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 16px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--c-navy);
+  margin: 28px 0 12px;
+  padding-left: 26px;
+  position: relative;
+}
+.data-section-heading:first-of-type { margin-top: 0; }
+.data-section-heading::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 18px;
+  height: 2px;
+  background: var(--c-orange);
 }
 
 /* ---------- Data view ---------- */
@@ -842,7 +867,7 @@ fieldset .input[type="date"]::-webkit-calendar-picker-indicator:hover {
   }
   .nav-btn { white-space: nowrap; }
   .bar-row { grid-template-columns: 100px 1fr 80px; font-size: 12px; }
-  fieldset { padding: 20px 20px 22px; }
+  fieldset, .form-section { padding: 20px 20px 22px; }
   .brand-divider { display: none; }
   .brand-text { display: none; }
   .brand-logo { height: 30px; }
@@ -860,11 +885,4 @@ fieldset .input[type="date"]::-webkit-calendar-picker-indicator:hover {
   .action-item .action-name { min-width: 0; }
   .panel { padding: 18px 18px; }
   .renewal-num { font-size: 26px; }
-}
-/* ===== Temporary KMC Text Logo Fix ===== */
-.brand-logo-text {
-  font-weight: 800;
-  font-size: 20px;
-  color: #ffffff;
-  letter-spacing: 1px;
 }

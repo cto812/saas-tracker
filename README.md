@@ -97,14 +97,35 @@ For a small team, the recommended workflow is:
 
 ## Import / Export
 
-- **Export All to JSON** — downloads `kmc-saas-subscriptions-YYYY-MM-DD.json`. Use this as your backup.
+The Data tab provides two backup formats — **JSON** for full fidelity, **CSV** for spreadsheet workflows.
+
+### JSON · Full Backup &amp; Restore
+
+- **Export to JSON** — downloads `kmc-saas-subscriptions-YYYY-MM-DD.json`. Preserves every field exactly. Use this as your primary backup.
 - **Import from JSON** — accepts either:
   - The full export shape: `{ "exportedAt": "...", "records": [...] }`
   - A bare array: `[ { ... }, { ... } ]`
+
+  JSON import **replaces** all existing records.
+
+### CSV · Spreadsheet Workflow
+
+- **Export to CSV** — downloads a UTF-8 CSV with a BOM (so Excel detects encoding correctly). All 28 fields, one record per row.
+- **Download Empty Template** — a CSV with just the header row plus one example row, to use as a starting point.
+- **Import / Mass Update from CSV** — uploads a CSV and **merges** with existing data:
+  - Rows with an `id` that matches an existing record → that record is **updated** (only fields with non-empty values overwrite the existing values, so blank cells in your spreadsheet are ignored).
+  - Rows with no `id` (or an `id` that doesn't match) → added as **new** records (a new id is generated).
+  - Existing records that aren't in the CSV → kept unchanged.
+  - Rows with no `name` → skipped.
+
+  This makes the CSV workflow ideal for: bulk price updates, batch status changes after a quarterly review, or onboarding a list of newly approved SaaS in one shot.
+
+  **Recommended workflow:** Export to CSV → edit in Excel/Sheets → re-import. Don't touch the `id` column on rows you want to update.
+
+### Sample Data &amp; Clear
+
 - **Load Sample Data** — fetches `data/sample-subscriptions.json` and replaces current records.
 - **Clear All Data** — wipes `localStorage` (with confirmation).
-
-All operations replace existing data; merging is intentionally not supported to keep behavior predictable.
 
 ---
 

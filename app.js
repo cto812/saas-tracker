@@ -79,6 +79,119 @@ const escapeHTML = (s) => {
   }[c]));
 };
 
+// ---------- CSV utilities ----------
+// Field schema — defines column order and which fields are numeric
+const CSV_FIELDS = [
+  'id', 'name', 'url', 'purpose',
+  'department', 'client',
+  'staffName', 'staffEmail', 'signupEmail',
+  'termType', 'paymentMethod',
+  'startDate', 'renewalDate',
+  'autoRenew', 'cancelNoticeDays', 'cancelEmail',
+  'costMonthly', 'costAnnual',
+  'notes', 'status',
+  'socReviewer', 'socDate', 'socComments',
+  'finalApprover', 'finalDate', 'finalComments',
+  'createdAt', 'updatedAt',
+];
+const CSV_NUMERIC_FIELDS = new Set(['cancelNoticeDays', 'costMonthly', 'costAnnual']);
+
+function csvEscape(value) {
+  if (value == null) return '';
+  const s = String(value);
+  // Quote if contains comma, quote, newline, or leading/trailing whitespace
+  if (/[",\r\n]/.test(s) || /^\s|\s$/.test(s)) {
+    return '"' + s.replace(/"/g, '""') + '"';
+  }
+  return s;
+}
+
+function recordsToCSV(rows) {
+  const lines = [CSV_FIELDS.join(',')];
+  for (const r of rows) {
+    lines.push(CSV_FIELDS.map(f => csvEscape(r[f])).join(','));
+  }
+  return lines.join('\r\n');
+}
+
+// Robust CSV parser — handles quotes, escaped quotes, embedded commas/newlines
+function parseCSV(text) {
+  const rows = [];
+  let row = [];
+  let field = '';
+  let i = 0;
+  let inQuotes = false;
+  // Strip BOM
+  if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+  const len = text.length;
+
+  while (i < len) {
+    const c = text[i];
+    if (inQuotes) {
+      if (c === '"') {
+        if (text[i + 1] === '"') { field += '"'; i += 2; continue; }
+        inQuotes = false; i++; continue;
+      }
+      field += c; i++; continue;
+    }
+    if (c === '"') { inQuotes = true; i++; continue; }
+    if (c === ',') { row.push(field); field = ''; i++; continue; }
+    if (c === '\r') {
+      // handle CRLF and lone CR
+      row.push(field); field = '';
+      rows.push(row); row = [];
+      i++;
+      if (text[i] === '\n') i++;
+      continue;
+    }
+    if (c === '\n') {
+      row.push(field); field = '';
+      rows.push(row); row = [];
+      i++; continue;
+    }
+    field += c; i++;
+  }
+  // flush last field/row (skip trailing empty row from final newline)
+  if (field !== '' || row.length > 0) {
+    row.push(field);
+    rows.push(row);
+  }
+  // Drop a trailing fully-empty row
+  while (rows.length && rows[rows.length - 1].length === 1 && rows[rows.length - 1][0] === '') {
+    rows.pop();
+  }
+  return rows;
+}
+
+function csvToRecords(text) {
+  const grid = parseCSV(text);
+  if (!grid.length) return [];
+  const header = grid[0].map(h => h.trim());
+  const out = [];
+  for (let r = 1; r < grid.length; r++) {
+    const cells = grid[r];
+    if (cells.length === 1 && cells[0] === '') continue;  // blank line
+    const obj = {};
+    for (let c = 0; c < header.length; c++) {
+      const key = header[c];
+      if (!key) continue;
+      let v = cells[c] != null ? cells[c] : '';
+      if (CSV_NUMERIC_FIELDS.has(key)) {
+        if (v === '' || v == null) {
+          obj[key] = (key === 'cancelNoticeDays') ? 0 : null;
+        } else {
+          const n = Number(v);
+          obj[key] = isNaN(n) ? v : n;
+        }
+      } else {
+        obj[key] = v;
+      }
+    }
+    out.push(obj);
+  }
+  return out;
+}
+
 // ---------- Storage ----------
 function loadRecords() {
   try {
@@ -633,6 +746,153 @@ async function importJSON(file) {
   }
 }
 
+// ---------- CSV export / import ----------
+function exportCSV() {
+  const csv = recordsToCSV(records);
+  // Prepend BOM so Excel detects UTF-8
+  const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `kmc-saas-subscriptions-${new Date().toISOString().slice(0,10)}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  toast('Exported CSV file', 'success');
+}
+
+function downloadCSVTemplate() {
+  const headerRow = CSV_FIELDS.join(',');
+  // One example row to make field meanings obvious
+  const example = {
+    id: '',
+    name: 'Example SaaS',
+    url: 'https://example.com',
+    purpose: 'Describe the business justification here',
+    department: 'IT',
+    client: 'Internal',
+    staffName: 'Jane Doe',
+    staffEmail: 'jane.doe@example.com',
+    signupEmail: 'admin@example.com',
+    termType: 'Annual by credit card',
+    paymentMethod: 'Corporate Amex',
+    startDate: '2026-01-01',
+    renewalDate: '2027-01-01',
+    autoRenew: 'Yes',
+    cancelNoticeDays: 30,
+    cancelEmail: 'billing@example.com',
+    costMonthly: 100,
+    costAnnual: 1200,
+    notes: 'Optional notes',
+    status: 'New Request',
+    socReviewer: '',
+    socDate: '',
+    socComments: '',
+    finalApprover: '',
+    finalDate: '',
+    finalComments: '',
+    createdAt: '',
+    updatedAt: '',
+  };
+  const exampleRow = CSV_FIELDS.map(f => csvEscape(example[f])).join(',');
+  const csv = headerRow + '\r\n' + exampleRow;
+  const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'kmc-saas-tracker-template.csv';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  toast('Template downloaded', 'success');
+}
+
+async function importCSV(file) {
+  try {
+    const text = await file.text();
+    const incoming = csvToRecords(text);
+    if (!incoming.length) {
+      toast('CSV had no data rows', 'error');
+      return;
+    }
+
+    // Sort into updates vs new
+    const byId = new Map(records.map(r => [r.id, r]));
+    const updates = [];
+    const adds = [];
+    const skipped = [];
+    for (const inc of incoming) {
+      // Require at least a name to count as a real record
+      if (!inc.name || !String(inc.name).trim()) {
+        skipped.push(inc);
+        continue;
+      }
+      if (inc.id && byId.has(inc.id)) {
+        updates.push(inc);
+      } else {
+        adds.push(inc);
+      }
+    }
+
+    const summary = [
+      `${updates.length} update(s)`,
+      `${adds.length} new record(s)`,
+    ];
+    if (skipped.length) summary.push(`${skipped.length} skipped (no name)`);
+
+    const ok = await confirmModal({
+      title: 'Apply CSV changes?',
+      body: `From ${incoming.length} CSV row(s): ${summary.join(', ')}. Existing records not in the CSV will be kept unchanged.`,
+      okText: 'Apply Changes',
+      danger: false,
+    });
+    if (!ok) return;
+
+    const now = new Date().toISOString();
+
+    // Apply updates (merge — only overwrite fields present in CSV)
+    for (const inc of updates) {
+      const existing = byId.get(inc.id);
+      const merged = { ...existing };
+      for (const key of Object.keys(inc)) {
+        // Only overwrite if CSV provided a non-empty value, except numeric 0 / null which we still respect
+        const v = inc[key];
+        if (v !== '' && v != null) merged[key] = v;
+        else if (CSV_NUMERIC_FIELDS.has(key) && v === null) merged[key] = null;
+      }
+      merged.updatedAt = now;
+      byId.set(inc.id, merged);
+    }
+
+    // Apply adds
+    for (const inc of adds) {
+      const newRec = {
+        ...inc,
+        id: inc.id && String(inc.id).trim() ? inc.id : uid(),
+        createdAt: inc.createdAt || now,
+        updatedAt: now,
+        // sensible defaults if missing
+        status: inc.status || 'New Request',
+        autoRenew: inc.autoRenew || 'Unknown',
+        cancelNoticeDays: inc.cancelNoticeDays != null ? inc.cancelNoticeDays : 0,
+      };
+      byId.set(newRec.id, newRec);
+    }
+
+    records = Array.from(byId.values());
+    saveRecords();
+    toast(`Applied: ${updates.length} updated, ${adds.length} added`, 'success');
+    if (currentView === 'dashboard') renderDashboard();
+    if (currentView === 'list') renderList();
+    renderDataInfo();
+  } catch (e) {
+    console.error(e);
+    toast('Failed to read CSV: ' + e.message, 'error');
+  }
+}
+
 async function loadSample() {
   const ok = await confirmModal({
     title: 'Load sample data?',
@@ -707,6 +967,16 @@ function wire() {
     if (f) importJSON(f);
     e.target.value = '';
   });
+
+  $('#btn-export-csv').addEventListener('click', exportCSV);
+  $('#btn-csv-template').addEventListener('click', downloadCSVTemplate);
+  $('#btn-import-csv').addEventListener('click', () => $('#import-csv-file').click());
+  $('#import-csv-file').addEventListener('change', e => {
+    const f = e.target.files[0];
+    if (f) importCSV(f);
+    e.target.value = '';
+  });
+
   $('#btn-sample').addEventListener('click', loadSample);
   $('#btn-clear').addEventListener('click', clearAll);
 
